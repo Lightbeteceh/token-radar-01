@@ -1,22 +1,20 @@
-// Token Radar v2 ("radar-2") — a make.fun token-radar-01 entry (Node 22, standard library only).
+// Token Radar v3 ("radar-3") — make.fun token-radar-01 entry, Node 22, stdlib only.
 //
-// The program reads the sealed snapshot from /input/snapshot.json (or --input <file|dir>), scores every
-// pre-token protocol with the model in lib/model.ts, writes the ranked board to /output/board.json, and
-// copies this repository's dashboard/ and screenshots/ to /output. Last, it writes /output/dossier.json,
-// the summary the judge reads, with the vendored make.fun library.
+// Reads the sealed snapshot (/input/snapshot.json or --input <file|dir>), fits
+// the two models in lib/model.ts on the snapshot itself, writes the ranked
+// 198-row board to /output/board.json, the dashboard data to /output/data.js,
+// copies dashboard/ and screenshots/ into /output, and writes
+// /output/dossier.json last with the vendored make.fun library (the scorer
+// rebuilds the dossier from /output and compares bytes).
 //
-// The model (lib/model.ts, function impliedValue): a pre-token protocol is worth what live protocols in
-// its category are worth per dollar of TVL — the category multiple is the median mcap/TVL of that
-// category's live-token protocols, shrunk toward the global median with a prior of 10 and clamped to
-// [0.03, 0.45] — times a damped 7-day growth term, a maturity term from how long it has run with no
-// token, and a small chain-diversity term. No protocol name is special-cased.
+// Model in one line: expected value = launch value x peer token odds, where
+// launch value is a Huber-robust size curve fitted on the 128 priced live
+// protocols and peer odds is a ridge logistic fit over 442 peer protocols.
+// Both are held-out tested at run time; the evidence is printed on the cover.
+// All 758 protocols are accounted for in three named lanes (198 ranked,
+// 416 already carrying a token, 144 set aside with reasons).
 //
-// The dashboard is a static page, no framework and no network: dashboard/index.html, dashboard/app.css
-// and dashboard/app.js read /output/data.js, which this program writes from the same board. The page
-// recomputes each row (function impliedOf in app.js) and checks it against board.json, so the screen
-// and the data are visibly the same arithmetic.
-//
-// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
+// Outside the grader container:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts --input ../input/snapshot.json
 
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
@@ -26,13 +24,10 @@ import { boardIssue, buildRadar, dataScript, parseSnapshot } from './lib/model.t
 import { buildDossier } from './vendor/makefun-board.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
-
-/** The scorer's own caps (reference/gate.json): the text cap shapes the bytes, the rest refuse. */
 const TEXT_MAX_BYTES = 65_536;
 const SCREENSHOT_CAPS = { max: 4, max_bytes: 524_288 };
 const IMAGE_NAME = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/;
 
-/** --name <value> out of the arguments, or the fallback. */
 function arg(name: string, fallback: string): string {
   const at = process.argv.indexOf(`--${name}`);
   if (at >= 0 && at + 1 < process.argv.length) return process.argv[at + 1]!;
@@ -60,7 +55,6 @@ mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'board.json'), `${JSON.stringify({ rows: board })}\n`);
 writeFileSync(join(out, 'data.js'), dataScript(radar));
 
-/** Copy one directory's regular files into `to`, skipping names that start with a dot. */
 function copyFiles(from: string, to: string): string[] {
   if (!existsSync(from)) return [];
   mkdirSync(to, { recursive: true });
@@ -78,7 +72,7 @@ function copyFiles(from: string, to: string): string[] {
 copyFiles(join(here, 'dashboard'), join(out, 'dashboard'));
 const shots = copyFiles(join(here, 'screenshots'), join(out, 'screenshots'));
 if (shots.length < 3) {
-  process.stderr.write(`token radar: screenshots/ holds ${shots.length} image${shots.length === 1 ? '' : 's'}: hand in 3, the board, a detail view and a filtered view\n`);
+  process.stderr.write(`token radar: screenshots/ holds ${shots.length} images: hand in 3, the board, a detail view and a filtered view\n`);
   process.exit(1);
 }
 for (const name of shots) {
@@ -88,10 +82,18 @@ for (const name of shots) {
   }
 }
 
-// The dossier is written last: the scorer rebuilds it from this /output and compares bytes.
-writeFileSync(join(out, 'dossier.json'), buildDossier(out, { text_max_bytes: TEXT_MAX_BYTES, screenshots: SCREENSHOT_CAPS, dashboard: { max_files: 400, max_bytes: 4_194_304 } }));
+writeFileSync(
+  join(out, 'dossier.json'),
+  buildDossier(out, {
+    text_max_bytes: TEXT_MAX_BYTES,
+    screenshots: SCREENSHOT_CAPS,
+    dashboard: { max_files: 400, max_bytes: 4_194_304 },
+  }),
+);
 
+const e = radar.evidence;
 process.stdout.write(
-  `token radar: ${snapshot.protocols.length} protocols, ${snapshot.watchlist.length} on the watchlist, ${board.length} rows scored (${radar.early_size} early, ${radar.live_size} live set aside)\n` +
-    `token radar: wrote ${join(out, 'board.json')}, ${join(out, 'data.js')}, ${join(out, 'dashboard')} (3 files), ${join(out, 'screenshots')} (${shots.length} images) and ${join(out, 'dossier.json')}\n`,
+  `token radar: ${radar.lanes.total} protocols = ${radar.lanes.ranked} ranked + ${radar.lanes.token} token + ${radar.lanes.set_aside} set aside; watchlist ${radar.watchlist_covered}/${radar.watchlist_size}\n` +
+    `token radar: value held-out median miss x${e.value_cv_miss.toFixed(2)} CV, x${e.value_wf_miss.toFixed(2)} walk-forward (starter x${e.starter_miss.toFixed(2)}); odds AUC ${e.odds_cv_auc.toFixed(3)} CV, ${e.odds_wf_auc.toFixed(3)} walk-forward\n` +
+    `token radar: wrote board.json (${board.length} rows), data.js, dashboard/, screenshots/ (${shots.length}) and dossier.json in ${out}\n`,
 );

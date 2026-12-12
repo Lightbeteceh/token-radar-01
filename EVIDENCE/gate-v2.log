@@ -1,0 +1,5 @@
+gate replica: PASS (198 rows, watchlist 40/40, ranks/order/farm-steps/value caps)
+deterministic: two runs byte-identical
+dossier: 544686 bytes, text 23137 bytes (cap 65536, shown whole)
+dashboard source: 22874 bytes, no network addresses
+secret scan: clean
