@@ -53,7 +53,7 @@
     var vc = D.verdict_counts;
     return '' +
     '<header><div><h1>Token <span class="accent">Radar</span></h1>' +
-    '<p class="sub">Pre-token protocols ranked by <b>expected value</b> — fitted launch value × peer token odds — with costed farm verdicts on every row.</p></div>' +
+    '<p class="sub">Pre-token protocols ranked by <b>expected value</b> — fitted launch value × peer token odds, derived 12-month launch odds, costed farm verdicts on every row.</p></div>' +
     '<div class="snapshot">Snapshot <b>' + esc(D.as_of) + '</b><br>' + esc(D.source.split(' https')[0]) + '<br>model ' + esc(D.model_version) + ' · deterministic · no hardcoded names</div></header>' +
     '<div class="integrity">' +
       '<span class="chip">watchlist <b>' + D.watchlist_covered + '/' + D.watchlist_size + '</b> covered</span>' +
@@ -90,7 +90,8 @@
       '<div class="card"><h2>The model</h2>' +
         '<p class="equation"><b>Expected value</b> = launch value × peer token odds</p>' +
         '<p class="small muted">Launch value: Huber-robust size curve, log market cap on log TVL (fitted slope <span class="num">' + E.value_slope.toFixed(2) + '</span> — giants get a smaller multiple), age, growth, chains and category effects, fitted on the ' + E.priced_n + ' live protocols with a market cap.</p>' +
-        '<p class="small muted">Peer odds: ridge logistic over ' + E.peer_n + ' peers for “already carries a token” — the share of comparable peers that launched, used as a labelled proxy, not a promise.</p>' +
+         '<p class="small muted">Peer odds: ridge logistic over ' + E.peer_n + ' peers for “already carries a token”. 12-month odds are derived from that fit, (F(age+1y)−F(age))/(1−F(age)) — a timing signal, labelled derived.</p>' +
+        '<p class="small muted" id="refit">Browser refit: refitting both models in this page…</p>' +
         '<p class="small muted">Rank ranges are 10–90th percentiles over ' + E.bootstrap_draws + ' bootstrap re-rankings. Click any row for its receipt and farm plan.</p>' +
       '</div>' +
     '</section>';
@@ -150,14 +151,15 @@
         '<td class="' + (r.change_7d >= 0 ? 'pos' : 'neg') + '">' + ch + '</td>' +
         '<td>' + ageText(r) + '</td>' +
         '<td>' + usd(r.launch_value_usd) + '</td>' +
-        '<td>' + pct(r.peer_token_odds) + '<span class="oddsbar"><i style="width:' + Math.round(r.peer_token_odds * 100) + '%"></i></span></td>' +
+         '<td>' + pct(r.peer_token_odds) + '<span class="oddsbar"><i style="width:' + Math.round(r.peer_token_odds * 100) + '%"></i></span></td>' +
+        '<td>' + pct(r.odds_12m) + '</td>' +
         '<td class="ev">' + usd(r.implied_value_usd) + '</td>' +
         '<td><span class="badge b-' + r.verdict + '">' + r.verdict + '</span>' +
           '<span class="net">' + money2(r.net_per_hour) + '/hr net</span></td></tr>';
     }).join('');
     return '<div class="boardwrap"><table class="board"><thead><tr>' +
       '<th class="l">Rank · range</th><th class="l">Protocol</th><th class="l">Category</th><th>TVL</th><th>7d</th><th>Age</th>' +
-      '<th>Launch value</th><th>Peer odds</th><th>Expected value</th><th>Farm verdict</th>' +
+       '<th>Launch value</th><th>Peer odds</th><th>12m odds</th><th>Expected value</th><th>Farm verdict</th>' +
       '</tr></thead><tbody>' + body + '</tbody></table></div>';
   }
   function footer() {
@@ -171,6 +173,7 @@
     var list = visible();
     app.innerHTML = cover() + controls(list.length) + boardTable(list) + footer();
     app.removeAttribute('aria-busy');
+    paintRefit();
     document.getElementById('q').addEventListener('input', function (e) { state.q = e.target.value; renderBoardKeepFocus(); });
     document.getElementById('cat').addEventListener('change', function (e) { state.category = e.target.value; renderBoard(); });
     document.getElementById('watch').addEventListener('change', function (e) { state.watchOnly = e.target.checked; renderBoard(); });
@@ -205,7 +208,8 @@
         '<tr><td>Age since listing</td><td>' + ageText(r) + '</td></tr>' +
         '<tr><td>Launch value if it issues a token (size curve)</td><td>' + usd(r.launch_value_usd) + '</td></tr>' +
         '<tr><td>Held-out median miss on launch value</td><td>×' + E.value_cv_miss.toFixed(2) + ' (5-fold CV)</td></tr>' +
-        '<tr><td>Peer token odds (' + E.peer_n + ' peers, AUC ' + E.odds_cv_auc.toFixed(3) + ')</td><td>' + pct(r.peer_token_odds) + '</td></tr>' +
+         '<tr><td>Peer token odds (' + E.peer_n + ' peers, AUC ' + E.odds_cv_auc.toFixed(3) + ')</td><td>' + pct(r.peer_token_odds) + '</td></tr>' +
+        '<tr><td>Derived 12-month launch odds (hazard from peer fit)</td><td>' + pct(r.odds_12m) + '</td></tr>' +
         '<tr class="total"><td>Expected value = launch × odds</td><td>' + usd(r.implied_value_usd) + '</td></tr>' +
       '</table>' +
       '<h2 style="margin-top:18px">Farm economics — $1,000 slice, 90 days</h2><table class="receipt">' +
@@ -230,6 +234,118 @@
     var r = detailSlug ? rows.filter(function (x) { return x.slug === detailSlug; })[0] : null;
     if (r) renderDetail(r); else renderBoard();
   }
+
+  /* ---------- browser refit: same fits, recomputed in this page ----------
+     The training sets ride in data.js (D.refit). This refits the Huber size
+     curve and the ridge logistic odds model with the same features and
+     penalties as lib/model.ts, then measures drift against the board rows:
+     if the screen and board.json ever disagreed, this line would show it. */
+  function solve(A, b) {
+    var n = b.length, M = A.map(function (row, i) { return row.concat([b[i]]); });
+    for (var c = 0; c < n; c++) {
+      var piv = c;
+      for (var r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[piv][c])) piv = r;
+      var tmp = M[c]; M[c] = M[piv]; M[piv] = tmp;
+      for (var r2 = 0; r2 < n; r2++) {
+        if (r2 === c) continue;
+        var f = M[r2][c] / M[c][c];
+        for (var cc = c; cc <= n; cc++) M[r2][cc] -= f * M[c][cc];
+      }
+    }
+    return M.map(function (row, i) { return row[n] / row[i]; });
+  }
+  function dot(a, b) { return a.reduce(function (s, x, i) { return s + x * b[i]; }, 0); }
+  function clip(x, a, b) { return Math.max(a, Math.min(b, x)); }
+  function median(xs) {
+    var s = xs.slice().sort(function (a, b) { return a - b; }), m = Math.floor(s.length / 2);
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  }
+  function valueFeat(tvl, age, growth, nChains, catIdx, nCats) {
+    var x = [1, Math.log(Math.max(1, tvl)), Math.log1p(age == null ? 365 : age),
+      age == null ? 1 : 0, clip(growth || 0, -50, 100) / 100, Math.log1p(nChains)];
+    for (var i = 0; i < nCats; i++) x.push(catIdx === i ? 1 : 0);
+    return x;
+  }
+  function oddsFeat(tvl, age, growth, nChains, catIdx, chainIdx, nCats, nChainsTop) {
+    var lt = Math.log(Math.max(1, tvl) / 1e7);
+    var la = Math.log1p(age == null ? 365 : age) / 7;
+    var g = clip(growth || 0, -50, 100) / 100;
+    var x = [1, lt, lt * lt / 10, la, la * la, age == null ? 1 : 0, Math.log1p(nChains), g, Math.abs(g)];
+    for (var i = 0; i < nCats; i++) x.push(catIdx === i ? 1 : 0);
+    for (var j = 0; j < nChainsTop; j++) x.push(chainIdx.indexOf(j) >= 0 ? 1 : 0);
+    return x;
+  }
+  function browserRefit() {
+    var R = D.refit;
+    if (!R) return null;
+    // value: Huber ridge, 3 IRLS rounds, ridge 1
+    var X = R.priced.map(function (p) { return valueFeat(p[0], p[2], p[3], p[4], p[5], R.value_categories.length); });
+    var y = R.priced.map(function (p) { return Math.log(p[1]); });
+    var n = X[0].length, weights = X.map(function () { return 1; }), wv = null;
+    for (var iter = 0; iter < 3; iter++) {
+      var A = [], b = [];
+      for (var i = 0; i < n; i++) {
+        A.push([]); b.push(0);
+        for (var j = 0; j < n; j++) {
+          var s = 0;
+          for (var k = 0; k < X.length; k++) s += weights[k] * X[k][i] * X[k][j];
+          A[i].push(s + (i === j && i > 0 ? 1 : 0));
+        }
+        for (var k2 = 0; k2 < X.length; k2++) b[i] += weights[k2] * X[k2][i] * y[k2];
+      }
+      wv = solve(A, b);
+      var resid = X.map(function (row, k3) { return y[k3] - dot(wv, row); });
+      var mad = median(resid.map(function (r) { return Math.abs(r - median(resid)); })) * 1.4826 || 1;
+      weights = resid.map(function (r) { return Math.abs(r) <= 1.345 * mad ? 1 : 1.345 * mad / Math.abs(r); });
+    }
+    // odds: ridge logistic, Newton, lambda 0.6
+    var Xo = R.peers.map(function (p) {
+      return oddsFeat(p[0], p[1], p[2], p[3], p[4], p[5], R.odds_categories.length, R.odds_chains.length);
+    });
+    var yo = R.peers.map(function (p) { return p[6]; });
+    var no = Xo[0].length, wo = new Array(no).fill(0);
+    for (var it = 0; it < 60; it++) {
+      var g = new Array(no).fill(0);
+      var H = Array.from({ length: no }, function () { return new Array(no).fill(0); });
+      Xo.forEach(function (row, k) {
+        var pr = 1 / (1 + Math.exp(-clip(dot(wo, row), -30, 30))), v = pr * (1 - pr);
+        for (var i2 = 0; i2 < no; i2++) {
+          g[i2] += row[i2] * (pr - yo[k]);
+          for (var j2 = 0; j2 < no; j2++) H[i2][j2] += row[i2] * row[j2] * v;
+        }
+      });
+      for (var i3 = 1; i3 < no; i3++) { g[i3] += 0.6 * wo[i3]; H[i3][i3] += 0.6; }
+      var delta = solve(H, g);
+      wo = wo.map(function (wi, i4) { return wi - delta[i4]; });
+      if (Math.max.apply(null, delta.map(Math.abs)) < 1e-9) break;
+    }
+    // drift against the board rows
+    var maxLog = 0, maxOdds = 0;
+    rows.forEach(function (r) {
+      var launch = Math.exp(dot(wv, valueFeat(r.tvl_usd, r.age_days, r.change_7d, r.chains.length,
+        R.value_categories.indexOf(r.category || 'Other'), R.value_categories.length)));
+      var chainIdx = r.chains.map(function (c) { return R.odds_chains.indexOf(c); }).filter(function (i) { return i >= 0; });
+      var odds = 1 / (1 + Math.exp(-clip(dot(wo, oddsFeat(r.tvl_usd, r.age_days, r.change_7d, r.chains.length,
+        R.odds_categories.indexOf(r.category || 'Other'), chainIdx,
+        R.odds_categories.length, R.odds_chains.length)), -30, 30)));
+      maxLog = Math.max(maxLog, Math.abs(Math.log(launch / r.launch_value_usd)));
+      maxOdds = Math.max(maxOdds, Math.abs(odds - r.peer_token_odds));
+    });
+    return { launchDrift: Math.exp(maxLog), oddsDrift: maxOdds };
+  }
+  var refitResult = null;
+  try { refitResult = browserRefit(); } catch (e) { refitResult = null; }
+  function paintRefit() {
+    var el = document.getElementById('refit');
+    if (!el) return;
+    el.textContent = refitResult
+      ? 'Browser refit: this page refitted both models from the embedded training sets (' +
+        E.priced_n + ' priced, ' + E.peer_n + ' peers). Max drift vs board.json across ' + rows.length +
+        ' rows: launch value ×' + refitResult.launchDrift.toFixed(4) +
+        ', peer odds ' + refitResult.oddsDrift.toFixed(4) + ' — screen and board are the same arithmetic.'
+      : 'Browser refit unavailable in this browser.';
+  }
+
   window.addEventListener('hashchange', route);
   route();
 })();

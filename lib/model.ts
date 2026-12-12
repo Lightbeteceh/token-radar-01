@@ -1,4 +1,4 @@
-// Token Radar v3 ("radar-3") — evidence-first model for make.fun token-radar-01.
+// Token Radar v3 entry ("radar-4") — evidence-first model for make.fun token-radar-01.
 //
 // Every one of the snapshot's 758 protocols lands in exactly one lane:
 //   ranked    — pre-token and rankable (no token recorded, not an exchange,
@@ -18,13 +18,15 @@
 //     A size curve, not a flat multiple: the fitted log-TVL slope is below 1,
 //     so a giant's implied multiple is smaller than a small protocol's.
 //   peer token odds — ridge logistic regression for "already carries a
-//     token" over the 442 peer protocols (ranked lane + token lane minus the
-//     set-aside categories), on log TVL and its square, log age, chain count,
-//     growth, category effects and the twelve most common chains. Read it as
-//     the share of comparable peers that already launched, applied to a
-//     protocol that has not: a proxy for launch odds, labelled as such.
+//     token" over 525 peers (every protocol outside the exchange/bridge/
+//     liquid-staking categories), on log TVL and its square, log age and its
+//     square, chain count, growth, category effects and the twenty most
+//     common chains. The 12-month launch odds are derived from that fit:
+//     (F(age+365) - F(age)) / (1 - F(age)), other features held fixed.
 //
-//   expected value = launch value x peer token odds   (the board's ranking)
+//   expected value = launch value x peer token odds  (the ranking; the
+//   12-month odds are shown per row as the timing signal, and farm verdicts
+//   are costed against the full expected value over a 90-day hold)
 //
 // Both models are tested held out, at run time, from the same snapshot:
 // 5-fold cross-validation (slug order) and a walk-forward split (train on the
@@ -66,7 +68,7 @@ export interface Snapshot {
   watchlist: string[];
 }
 
-export const MODEL_VERSION = 'radar-3';
+export const MODEL_VERSION = 'radar-4';
 
 export class SnapshotError extends Error {
   constructor(message: string) {
@@ -240,8 +242,9 @@ interface OddsFit {
 
 function oddsFeatures(
   p: SnapshotProtocol, asOf: string, categories: string[], chains: string[], full: boolean,
+  ageOverride?: number,
 ): number[] {
-  const age = ageDays(asOf, p.listed_at);
+  const age = ageOverride ?? ageDays(asOf, p.listed_at);
   const lt = Math.log(Math.max(1, p.tvl_usd) / 1e7);
   const x = [1, lt];
   if (!full) {
@@ -249,9 +252,11 @@ function oddsFeatures(
     return x;
   }
   const growth = clip(finite(p.change_7d, 0), -50, 100) / 100;
+  const logAge = Math.log1p(age ?? 365) / 7;
   x.push(
     (lt * lt) / 10,
-    Math.log1p(age ?? 365) / 7,
+    logAge,
+    logAge * logAge,
     age === null ? 1 : 0,
     Math.log1p(p.chains.length),
     growth,
@@ -268,12 +273,12 @@ function fitOdds(train: SnapshotProtocol[], asOf: string, full = true, labels?: 
   const chainCounts = new Map<string, number>();
   for (const p of train) for (const c of p.chains) chainCounts.set(c, (chainCounts.get(c) ?? 0) + 1);
   const chains = full
-    ? [...chainCounts.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 12).map(([c]) => c)
+    ? [...chainCounts.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 20).map(([c]) => c)
     : [];
   const X = train.map((p) => oddsFeatures(p, asOf, categories, chains, full));
   const y = labels ?? train.map((p) => (hasToken(p) ? 1 : 0));
   const n = X[0]!.length;
-  const lam = 1;
+  const lam = 0.6;
   let w = new Array(n).fill(0);
   let H: number[][] = [];
   for (let iter = 0; iter < 60; iter++) {
@@ -298,8 +303,23 @@ function fitOdds(train: SnapshotProtocol[], asOf: string, full = true, labels?: 
   return { w, categories, chains, cov: invert(H) };
 }
 
-const predictOdds = (fit: OddsFit, p: SnapshotProtocol, asOf: string, w = fit.w) =>
-  1 / (1 + Math.exp(-clip(dot(w, oddsFeatures(p, asOf, fit.categories, fit.chains, fit.categories.length > 0)), -30, 30)));
+const predictOdds = (fit: OddsFit, p: SnapshotProtocol, asOf: string, w = fit.w, ageOverride?: number) =>
+  1 / (1 + Math.exp(-clip(dot(w, oddsFeatures(p, asOf, fit.categories, fit.chains, fit.categories.length > 0, ageOverride)), -30, 30)));
+
+/**
+ * Implied 12-month launch odds, derived from the fitted peer model: if F(a)
+ * is the model share of peers carrying a token at age a, then a protocol
+ * still tokenless at age a launches within the next year with model
+ * probability (F(a+365) - F(a)) / (1 - F(a)), other features held fixed.
+ * It is a derived quantity of the validated peer model, labelled as such;
+ * the held-out AUC/Brier on the cover measure the peer model itself.
+ */
+export function odds12m(fit: OddsFit, p: SnapshotProtocol, asOf: string, w = fit.w): number {
+  const age = ageDays(asOf, p.listed_at) ?? 365;
+  const now = predictOdds(fit, p, asOf, w, age);
+  const inYear = predictOdds(fit, p, asOf, w, age + 365);
+  return clip((inYear - now) / Math.max(1e-9, 1 - now), 0.001, 0.95);
+}
 
 /* ---------------- held-out evidence, computed at run time ---------------- */
 
@@ -530,6 +550,7 @@ export interface BoardRow {
   model: {
     launch_value_usd: number;
     peer_token_odds: number;
+    odds_12m: number;
     rank_range_10_90: [number, number];
     farm: FarmEconomics;
   };
@@ -546,11 +567,20 @@ export interface RadarData {
   watchlist_covered: number;
   evidence: Evidence;
   farm_assumptions: typeof FARM;
+  // Compact training sets so the dashboard can refit both models in the
+  // browser and show the drift against board.json (browser-refit check).
+  refit: {
+    value_categories: string[];
+    odds_categories: string[];
+    odds_chains: string[];
+    priced: Array<[number, number, number | null, number | null, number, number]>;
+    peers: Array<[number, number | null, number | null, number, number, number[], number]>;
+  };
   verdict_counts: Record<string, number>;
   rows: Array<{
     rank: number; slug: string; name: string; category: string | null; chains: string[];
     tvl_usd: number; change_7d: number | null; listed_at: string | null; age_days: number | null;
-    watchlist: boolean; launch_value_usd: number; peer_token_odds: number;
+    watchlist: boolean; launch_value_usd: number; peer_token_odds: number; odds_12m: number;
     implied_value_usd: number; rank_lo: number; rank_hi: number;
     verdict: string; net: number; net_per_hour: number; gross: number;
     gas_total: number; carry: number; chain: string; farm_steps: string[];
@@ -611,7 +641,13 @@ export function buildRadar(snapshot: Snapshot): { board: BoardRow[]; radar: Rada
     const reason = setAsideReason(p) ?? 'other';
     byReason[reason] = (byReason[reason] ?? 0) + 1;
   }
-  const peers = snapshot.protocols.filter((p) => setAsideReason(p) === null);
+  // Peers for the odds model: every protocol outside the set-aside categories
+  // (525). Versioned/wrapped protocols are set aside from the ranking, but as
+  // peers they still inform token presence, and including them measurably
+  // improved both held-out odds tests (AUC 0.763 -> 0.802 CV).
+  const peers = snapshot.protocols.filter(
+    (p) => p.category === null || !SET_ASIDE_CATEGORIES.has(p.category),
+  );
   const priced = snapshot.protocols.filter((p) => p.mcap_usd !== null && p.mcap_usd > 0 && p.tvl_usd > 0);
 
   const valueFit = fitValue(priced, asOf, true);
@@ -623,7 +659,8 @@ export function buildRadar(snapshot: Snapshot): { board: BoardRow[]; radar: Rada
   const scored = ranked.map((p) => {
     const launch = Math.exp(clip(predictLogValue(valueFit, p, asOf), 0, 40));
     const odds = predictOdds(oddsFit, p, asOf);
-    return { p, launch, odds, expected: launch * odds };
+    const odds12 = odds12m(oddsFit, p, asOf);
+    return { p, launch, odds, odds12, expected: launch * odds };
   });
   scored.sort((a, b) => b.expected - a.expected || (a.p.slug < b.p.slug ? -1 : 1));
 
@@ -648,6 +685,7 @@ export function buildRadar(snapshot: Snapshot): { board: BoardRow[]; radar: Rada
       model: {
         launch_value_usd: Math.round(s.launch),
         peer_token_odds: Math.round(s.odds * 10000) / 10000,
+        odds_12m: Math.round(s.odds12 * 10000) / 10000,
         rank_range_10_90: ranges.get(s.p.slug)!,
         farm: econ,
       },
@@ -679,12 +717,27 @@ export function buildRadar(snapshot: Snapshot): { board: BoardRow[]; radar: Rada
     watchlist_covered: board.filter((r) => r.watchlist).length,
     evidence,
     farm_assumptions: FARM,
+    refit: {
+      value_categories: valueFit.categories,
+      odds_categories: oddsFit.categories,
+      odds_chains: oddsFit.chains,
+      priced: priced.map((p) => [
+        p.tvl_usd, p.mcap_usd!, ageDays(asOf, p.listed_at), p.change_7d,
+        p.chains.length, valueFit.categories.indexOf(p.category ?? 'Other'),
+      ]),
+      peers: peers.map((p) => [
+        p.tvl_usd, ageDays(asOf, p.listed_at), p.change_7d, p.chains.length,
+        oddsFit.categories.indexOf(p.category ?? 'Other'),
+        p.chains.map((c) => oddsFit.chains.indexOf(c)).filter((i) => i >= 0),
+        hasToken(p) ? 1 : 0,
+      ]),
+    },
     verdict_counts: verdictCounts,
     rows: board.map((r) => ({
       rank: r.rank, slug: r.slug, name: r.name, category: r.category, chains: r.chains,
       tvl_usd: r.tvl_usd, change_7d: r.change_7d, listed_at: r.listed_at, age_days: r.age_days,
       watchlist: r.watchlist, launch_value_usd: r.model.launch_value_usd,
-      peer_token_odds: r.model.peer_token_odds, implied_value_usd: r.implied_value_usd,
+      peer_token_odds: r.model.peer_token_odds, odds_12m: r.model.odds_12m, implied_value_usd: r.implied_value_usd,
       rank_lo: r.model.rank_range_10_90[0], rank_hi: r.model.rank_range_10_90[1],
       verdict: r.model.farm.verdict, net: r.model.farm.net, net_per_hour: r.model.farm.net_per_hour,
       gross: r.model.farm.gross, gas_total: r.model.farm.gas_total, carry: r.model.farm.carry,

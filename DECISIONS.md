@@ -35,3 +35,28 @@
 - Category median mcap/TVL shrunk to global median, growth/maturity/chain
   multipliers, 226 rows. Submitted; outside live top 50 by 2026-12-12.
   Kept untouched on master as the fallback entry.
+
+## 2026-12-12 — v3 entry model "radar-4" (measured levers over v2)
+
+- Peer set 442 -> 525: peers are now every protocol outside the exchange/
+  bridge/liquid-staking categories. Versioned/wrapped protocols stay set
+  aside from the ranking but count as peers. Measured: odds AUC 0.763 ->
+  0.802 (CV), 0.703 -> 0.716 (walk-forward); Brier 0.195 -> 0.178 CV.
+  A 518-peer variant (also excluding Cross Chain Bridge) measured worse
+  (0.768/0.727) and was not used.
+- Odds features: log-age squared added, chain dummies widened 12 -> 20,
+  ridge lambda 1 -> 0.6. Each change was benchmarked on both held-out tests
+  before adoption; interactions and name length were tested and rejected.
+- 12-month launch odds derived from the peer fit in hazard form,
+  (F(age+365) - F(age)) / (1 - F(age)), shown per row and in the receipt,
+  labelled derived. Expected value stays launch x peer odds: multiplying by
+  the 12-month odds instead collapsed farm verdicts (6 FARM, top rows SKIP),
+  which contradicts the costed-plan purpose of the board.
+- Browser refit: the training sets (128 priced, 525 peers) ride in data.js;
+  the dashboard refits both models in-page with the same features/penalties
+  and prints max drift vs board.json (launch x1.0000, odds 0.0000).
+- Value model unchanged: training-subset and feature variants (category
+  ratio, chain dummies, age interactions, mcap floors) were benchmarked and
+  none beat x3.27 CV / x2.89 walk-forward on both tests.
+- Screenshots re-encoded at JPEG quality 48 to bring the dossier under
+  ~483 KB (tie-breaker); legibility re-checked on 2x crops.

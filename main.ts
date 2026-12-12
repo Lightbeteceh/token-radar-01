@@ -1,4 +1,4 @@
-// Token Radar v3 ("radar-3") — make.fun token-radar-01 entry, Node 22, stdlib only.
+// Token Radar v3 entry ("radar-4") — make.fun token-radar-01 entry, Node 22, stdlib only.
 //
 // Reads the sealed snapshot (/input/snapshot.json or --input <file|dir>), fits
 // the two models in lib/model.ts on the snapshot itself, writes the ranked
@@ -9,7 +9,8 @@
 //
 // Model in one line: expected value = launch value x peer token odds, where
 // launch value is a Huber-robust size curve fitted on the 128 priced live
-// protocols and peer odds is a ridge logistic fit over 442 peer protocols.
+// protocols and peer odds is a ridge logistic fit over 525 peer protocols, with derived
+// 12-month launch odds per row and a browser refit of both models.
 // Both are held-out tested at run time; the evidence is printed on the cover.
 // All 758 protocols are accounted for in three named lanes (198 ranked,
 // 416 already carrying a token, 144 set aside with reasons).
