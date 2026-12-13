@@ -46,6 +46,52 @@
   }
 
   /* ---------- evidence cover ---------- */
+  /* ---------- evidence charts (inline SVG, no libraries) ---------- */
+  function scatterChart() {
+    var pts = E.value_scatter || [];
+    var W = 520, H = 300, pad = 44, lo = 5, hi = 11;
+    function X(v) { return pad + (Math.log10(Math.max(1e5, v)) - lo) / (hi - lo) * (W - pad - 12); }
+    function Y(v) { return H - 34 - (Math.log10(Math.max(1e5, v)) - lo) / (hi - lo) * (H - 58); }
+    var out = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="chart" role="img" aria-label="Fitted launch value versus actual market cap">';
+    [5, 6, 7, 8, 9, 10, 11].forEach(function (e) {
+      var v = Math.pow(10, e);
+      out += '<line x1="' + X(v) + '" y1="12" x2="' + X(v) + '" y2="' + (H - 34) + '" class="grid"/>' +
+        '<line x1="' + pad + '" y1="' + Y(v) + '" x2="' + (W - 12) + '" y2="' + Y(v) + '" class="grid"/>' +
+        '<text x="' + X(v) + '" y="' + (H - 18) + '" class="axis" text-anchor="middle">$' + (e >= 9 ? Math.pow(10, e - 9) + 'B' : Math.pow(10, e - 6) + 'M') + '</text>';
+    });
+    out += '<line x1="' + X(1e5) + '" y1="' + Y(1e5) + '" x2="' + X(1e11) + '" y2="' + Y(1e11) + '" class="diag"/>';
+    pts.forEach(function (p) {
+      out += '<circle cx="' + X(p[0]).toFixed(1) + '" cy="' + Y(p[1]).toFixed(1) + '" r="3" class="dot"/>';
+    });
+    return out + '</svg>';
+  }
+  function calibrationChart() {
+    var bins = E.odds_calibration || [];
+    var W = 520, H = 300, pad = 44;
+    function X(v) { return pad + v * (W - pad - 16); }
+    function Y(v) { return H - 34 - v * (H - 62); }
+    var out = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="chart" role="img" aria-label="Out-of-fold odds calibration by decile">';
+    [0, 0.25, 0.5, 0.75, 1].forEach(function (v) {
+      out += '<line x1="' + X(v) + '" y1="12" x2="' + X(v) + '" y2="' + (H - 34) + '" class="grid"/>' +
+        '<line x1="' + pad + '" y1="' + Y(v) + '" x2="' + (W - 16) + '" y2="' + Y(v) + '" class="grid"/>' +
+        '<text x="' + X(v) + '" y="' + (H - 18) + '" class="axis" text-anchor="middle">' + Math.round(v * 100) + '%</text>' +
+        '<text x="' + (pad - 6) + '" y="' + (Y(v) + 4) + '" class="axis" text-anchor="end">' + Math.round(v * 100) + '%</text>';
+    });
+    out += '<line x1="' + X(0) + '" y1="' + Y(0) + '" x2="' + X(1) + '" y2="' + Y(1) + '" class="diag"/>';
+    out += '<polyline points="' + bins.map(function (b) { return X(b.pred).toFixed(1) + ',' + Y(b.observed).toFixed(1); }).join(' ') + '" class="calline"/>';
+    bins.forEach(function (b) {
+      out += '<circle cx="' + X(b.pred).toFixed(1) + '" cy="' + Y(b.observed).toFixed(1) + '" r="4" class="dot2"/>';
+    });
+    return out + '</svg>';
+  }
+  function chartsHtml() {
+    return '<section class="charts">' +
+      '<div class="card"><h2>Fitted vs actual, ' + E.priced_n + ' priced protocols</h2>' + scatterChart() +
+      '<p class="small muted">Each dot is a live protocol: fitted launch value (x) against actual market cap (y), log-log. The diagonal is a perfect fit; the spread around it is the held-out median miss, shown instead of hidden.</p></div>' +
+      '<div class="card"><h2>Odds calibration, out-of-fold deciles</h2>' + calibrationChart() +
+      '<p class="small muted">Peers grouped by predicted peer odds (x, 5-fold out-of-fold); the line is the share that actually carries a token (y). On the diagonal means the odds mean what they say.</p></div></section>';
+  }
+
   function cover() {
     var reasons = Object.keys(L.set_aside_by_reason).sort(function (a, b) {
       return L.set_aside_by_reason[b] - L.set_aside_by_reason[a];
@@ -94,7 +140,7 @@
         '<p class="small muted" id="refit">Browser refit: refitting both models in this page…</p>' +
         '<p class="small muted">Rank ranges are 10–90th percentiles over ' + E.bootstrap_draws + ' bootstrap re-rankings. Click any row for its receipt and farm plan.</p>' +
       '</div>' +
-    '</section>';
+    '</section>' + chartsHtml();
   }
 
   /* ---------- board ---------- */
@@ -220,7 +266,17 @@
       '</table>' +
       '<p class="small muted">Verdict ' + r.verdict + ': FARM needs net &gt; $50 and &gt; $15/hr, MARGINAL is net &gt; $0, otherwise SKIP. ' +
       'The haircut, gas table and carry rate are stated assumptions; change them and the verdict recomputes from the same receipt.</p></div>' +
-      '<div class="card"><h2>Farm plan — 8 costed steps</h2><ol class="steps">' +
+      '<div class="card"><h2>Nearest priced comparables</h2><table class="receipt"><tbody>' +
+        (r.comparables || []).map(function (c) {
+          return '<tr><td>' + esc(c.name) + '</td><td>TVL ' + usd(c.tvl_usd) + ' · mcap ' + usd(c.mcap_usd) + ' · ratio ' + c.ratio.toFixed(2) + 'x</td></tr>';
+        }).join('') +
+        '</tbody></table><p class="small muted">Same-category priced protocols nearest in TVL first; ratio is market cap over TVL. The fitted launch value is the size curve through all ' + E.priced_n + ' priced protocols, not an average of these three.</p>' +
+        '<h2>Sensitivity</h2><table class="receipt"><tbody>' +
+        '<tr><td>Expected value if peer odds halve / double (capped at 100%)</td><td>' + usd(r.launch_value_usd * r.peer_token_odds / 2) + ' / ' + usd(r.launch_value_usd * Math.min(1, r.peer_token_odds * 2)) + '</td></tr>' +
+        '<tr><td>Expected value at 12-month odds instead of peer odds</td><td>' + usd(r.launch_value_usd * r.odds_12m) + '</td></tr>' +
+        '<tr><td>Launch value at the held-out median miss (÷/× ' + E.value_cv_miss.toFixed(2) + ')</td><td>' + usd(r.launch_value_usd / E.value_cv_miss) + ' – ' + usd(r.launch_value_usd * E.value_cv_miss) + '</td></tr>' +
+        '</tbody></table></div>' +
+      '<div class="card"><h2>Farm plan — ' + r.farm_steps.length + ' costed steps</h2><ol class="steps">' +
         r.farm_steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') +
       '</ol></div>' +
     '</section>' + footer();

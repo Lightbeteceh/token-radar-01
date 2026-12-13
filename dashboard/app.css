@@ -93,3 +93,14 @@ ol.steps li{margin:0 0 12px;color:var(--muted);font-size:13.5px}
 ol.steps li::marker{color:var(--teal);font-weight:700}
 footer{color:var(--faint);font-size:12px;margin-top:18px;line-height:1.6}
 @media(max-width:1000px){.evidence,.grid2{grid-template-columns:1fr}}
+
+/* evidence charts */
+.charts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 14px 0; }
+@media (max-width: 900px) { .charts { grid-template-columns: 1fr; } }
+.chart { width: 100%; height: auto; display: block; }
+.chart .grid { stroke: #22304d; stroke-width: 1; }
+.chart .diag { stroke: #5b729e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+.chart .dot { fill: #2dd4bf; fill-opacity: .55; }
+.chart .dot2 { fill: #fbbf24; }
+.chart .calline { fill: none; stroke: #fbbf24; stroke-width: 2.5; }
+.chart .axis { fill: #93a5c4; font-size: 12px; }

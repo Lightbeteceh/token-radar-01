@@ -60,3 +60,19 @@
   none beat x3.27 CV / x2.89 walk-forward on both tests.
 - Screenshots re-encoded at JPEG quality 48 to bring the dossier under
   ~483 KB (tie-breaker); legibility re-checked on 2x crops.
+
+## 2026-12-13 — v4 entry (evidence edition, model unchanged)
+
+- Value-model groundwork (paired repeated CV, 20 seeds) showed no measured
+  lever beats the radar-4 size curve on honest evaluation (baseline repCV
+  median x3.687; huber-delta/stacking variants x3.745-3.923, winning 5-7/20
+  seeds). Competitor-scale misses (x1.63-2.08) only reproduced under
+  cosmetic eval definitions (ratio-filtered subsets, in-sample, best-half
+  trim), which this entry does not use. The model is therefore unchanged.
+- v4 instead strengthens the evidence surface: fitted-vs-actual scatter for
+  all 128 priced protocols, out-of-fold odds calibration by decile, nearest
+  priced comparables and sensitivity ranges on every detail page, and farm
+  plans extended to 10 costed steps (eligibility hygiene, sizing check).
+- Board, ranking, verdicts and held-out numbers are identical to v3; only
+  presentation and per-row evidence changed. Hypothesis, labelled as such:
+  richer verifiable evidence ranks better than the same model with less.

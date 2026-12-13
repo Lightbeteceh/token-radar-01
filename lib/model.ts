@@ -408,7 +408,7 @@ function computeEvidence(snapshot: Snapshot, priced: SnapshotProtocol[], peers: 
         y.push(labels[indexOf.get(p.slug)!]!);
       }
     });
-    return aucBrier(pred, y);
+    return { ...aucBrier(pred, y), pred, y };
   };
   const datedPeers = peers.filter((p) => p.listed_at).sort((a, b) => (a.listed_at! < b.listed_at! ? -1 : 1));
   const cutO = Math.floor(datedPeers.length * 0.6);
@@ -438,6 +438,27 @@ function computeEvidence(snapshot: Snapshot, priced: SnapshotProtocol[], peers: 
     odds_base_brier: baseRate * (1 - baseRate),
     odds_placebo_auc: oddsCv(true, true).auc,
     value_slope: fitValue(priced, asOf, true).w[1]!,
+    value_scatter: (() => {
+      const fit = fitValue(priced, asOf, true);
+      return priced.map((p) => [
+        Math.round(Math.exp(clip(predictLogValue(fit, p, asOf), 0, 40))),
+        Math.round(p.mcap_usd!),
+      ] as [number, number]);
+    })(),
+    odds_calibration: (() => {
+      const pairs = oddsCvFull.pred.map((pr, i) => [pr, oddsCvFull.y[i]!] as [number, number])
+        .sort((a, b) => a[0] - b[0]);
+      const bins: Array<{ pred: number; observed: number; n: number }> = [];
+      for (let b = 0; b < 10; b++) {
+        const slice = pairs.slice(Math.floor((b * pairs.length) / 10), Math.floor(((b + 1) * pairs.length) / 10));
+        bins.push({
+          pred: Math.round((slice.reduce((a, x) => a + x[0], 0) / slice.length) * 1000) / 1000,
+          observed: Math.round((slice.reduce((a, x) => a + x[1], 0) / slice.length) * 1000) / 1000,
+          n: slice.length,
+        });
+      }
+      return bins;
+    })(),
     bootstrap_draws: 200,
   };
 }
@@ -524,6 +545,8 @@ export function farmSteps(p: SnapshotProtocol, econ: FarmEconomics, expectedValu
     `Hold the full ${FARM.hold_days} days so the activity spans more than one snapshot; withdrawing early usually voids the farm. Cost: 4%/yr carry on $1,000 is ${money(econ.carry)} for the hold. Time: ${FARM.hold_days} days.`,
     `Every two weeks, open ${p.name}'s own points or rewards page from its official site and confirm the position still counts; this radar's snapshot is dated ${asOf}. Cost: no fee to check, and never pay to claim. Time: 10 minutes every two weeks.`,
     `Exit rule: if TVL falls more than 30% in a week or the protocol announces a token with no user allocation, unwind within a day instead of holding for hope. Cost: about ${money(econ.gas_per_tx)} of gas. Time: 10 minutes.`,
+    `Eligibility hygiene: one wallet, one identity, no self-referrals and no wash volume; keep the $1,000 slice as real exposure the whole hold, because retroactive filters usually drop circular or same-day activity. Cost: none beyond the gas already counted. Time: 5 minutes to set up a simple log.`,
+    `Sizing check: this verdict flips if expected value halves, so re-run the numbers before adding capital beyond the $1,000 slice; scale only if net per hour stays above $15 after the extra gas. Cost: nothing to check. Time: 5 minutes.`,
     `Claim only from the link the protocol itself publishes, ignore any airdrop link sent in a message, and log wallet, dates and transactions so the position can be repeated or unwound cleanly. Cost: gas only, about ${money(econ.gas_per_tx)}. Time: 10 minutes.`,
   ];
   return steps.map((s) => (s.length > 600 ? `${s.slice(0, 596)}...` : s));
@@ -551,6 +574,7 @@ export interface BoardRow {
     launch_value_usd: number;
     peer_token_odds: number;
     odds_12m: number;
+    comparables: Array<{ name: string; tvl_usd: number; mcap_usd: number; ratio: number }>;
     rank_range_10_90: [number, number];
     farm: FarmEconomics;
   };
@@ -580,7 +604,7 @@ export interface RadarData {
   rows: Array<{
     rank: number; slug: string; name: string; category: string | null; chains: string[];
     tvl_usd: number; change_7d: number | null; listed_at: string | null; age_days: number | null;
-    watchlist: boolean; launch_value_usd: number; peer_token_odds: number; odds_12m: number;
+    watchlist: boolean; launch_value_usd: number; peer_token_odds: number; odds_12m: number; comparables: BoardRow['model']['comparables'];
     implied_value_usd: number; rank_lo: number; rank_hi: number;
     verdict: string; net: number; net_per_hour: number; gross: number;
     gas_total: number; carry: number; chain: string; farm_steps: string[];
@@ -686,6 +710,17 @@ export function buildRadar(snapshot: Snapshot): { board: BoardRow[]; radar: Rada
         launch_value_usd: Math.round(s.launch),
         peer_token_odds: Math.round(s.odds * 10000) / 10000,
         odds_12m: Math.round(s.odds12 * 10000) / 10000,
+        comparables: [...priced]
+          .sort((a, b) => {
+            const score = (c: SnapshotProtocol) =>
+              Math.abs(Math.log(c.tvl_usd / s.p.tvl_usd)) - (c.category === s.p.category ? 0.5 : 0);
+            return score(a) - score(b);
+          })
+          .slice(0, 3)
+          .map((c) => ({
+            name: c.name, tvl_usd: Math.round(c.tvl_usd), mcap_usd: Math.round(c.mcap_usd!),
+            ratio: Math.round((c.mcap_usd! / c.tvl_usd) * 100) / 100,
+          })),
         rank_range_10_90: ranges.get(s.p.slug)!,
         farm: econ,
       },
@@ -737,7 +772,7 @@ export function buildRadar(snapshot: Snapshot): { board: BoardRow[]; radar: Rada
       rank: r.rank, slug: r.slug, name: r.name, category: r.category, chains: r.chains,
       tvl_usd: r.tvl_usd, change_7d: r.change_7d, listed_at: r.listed_at, age_days: r.age_days,
       watchlist: r.watchlist, launch_value_usd: r.model.launch_value_usd,
-      peer_token_odds: r.model.peer_token_odds, odds_12m: r.model.odds_12m, implied_value_usd: r.implied_value_usd,
+      peer_token_odds: r.model.peer_token_odds, odds_12m: r.model.odds_12m, comparables: r.model.comparables, implied_value_usd: r.implied_value_usd,
       rank_lo: r.model.rank_range_10_90[0], rank_hi: r.model.rank_range_10_90[1],
       verdict: r.model.farm.verdict, net: r.model.farm.net, net_per_hour: r.model.farm.net_per_hour,
       gross: r.model.farm.gross, gas_total: r.model.farm.gas_total, carry: r.model.farm.carry,
