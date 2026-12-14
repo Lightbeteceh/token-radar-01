@@ -1,3 +1,11 @@
+/* Embedded open-license type (subset woff2, OFL): Fraunces display serif,
+   Archivo grotesque, IBM Plex Mono for figures. No system-font fallback look. */
+@font-face{font-family:Fraunces;src:url(fonts/fraunces.woff2) format("woff2");font-weight:600}
+@font-face{font-family:Fraunces;src:url(fonts/fraunces-italic.woff2) format("woff2");font-weight:600;font-style:italic}
+@font-face{font-family:Archivo;src:url(fonts/archivo.woff2) format("woff2");font-weight:400}
+@font-face{font-family:Archivo;src:url(fonts/archivo-black.woff2) format("woff2");font-weight:800}
+@font-face{font-family:"Plex Mono";src:url(fonts/plexmono.woff2) format("woff2");font-weight:400}
+@font-face{font-family:"Plex Mono";src:url(fonts/plexmono-bold.woff2) format("woff2");font-weight:700}
 /* Token Radar — financial ledger. Cream paper, black ink, hairline rules,
    serif display, mono tabular figures. No gradients, no glow, no rounded
    cards: a printed sheet you can audit, not a SaaS dashboard. Type >= 11px. */
@@ -5,23 +13,25 @@
   --paper:#eef0d8; --paper2:#e2e5c4; --ink:#2e1230; --muted:#57503e; --faint:#7d7663;
   --rule:#2e1230; --hair:#b9bc96;
   --green:#3f6212; --rust:#c2410c; --red:#991b1b; --amber:#92400e;
-  --serif:Georgia,"Times New Roman",Times,serif;
-  --font:"Helvetica Neue",Arial,system-ui,sans-serif;
-  --num:"SF Mono",ui-monospace,Menlo,Consolas,"Liberation Mono",monospace;
+  --serif:Fraunces,Georgia,serif;
+  --font:Archivo,"Helvetica Neue",Arial,sans-serif;
+  --num:"Plex Mono",ui-monospace,Menlo,monospace;
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);background-image:radial-gradient(#2e123012 1px,transparent 1px);background-size:22px 22px;color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.45}
-main{max-width:1400px;margin:0 auto;padding:18px 28px 44px}
+main{max-width:1400px;margin:0 auto;padding:22px 34px 44px 52px}
 a{color:var(--green);text-underline-offset:2px}
 .num{font-family:var(--num);font-variant-numeric:tabular-nums}
 .muted{color:var(--muted)} .small{font-size:12px} .tiny{font-size:11px;color:var(--faint)}
 
 /* masthead */
+body::before{content:"TOKEN RADAR · SPECIMEN 001 · EXPECTED VALUE ARCHIVE";position:fixed;left:10px;top:50%;transform:translateY(-50%) rotate(180deg);writing-mode:vertical-rl;font-family:var(--num);font-size:10.5px;letter-spacing:.34em;color:var(--faint)}
 header{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap;
-  border-top:4px solid var(--rule);border-bottom:1px solid var(--rule);padding:14px 0 12px}
-h1{font-family:var(--serif);font-size:76px;font-weight:700;margin:0;letter-spacing:-.01em;line-height:1}
+  border-top:7px solid var(--rule);box-shadow:0 -4px 0 -2px var(--paper),0 -5px 0 -2px var(--rule);border-bottom:3px double var(--rule);padding:20px 0 16px}
+h1{font-family:var(--serif);font-size:96px;font-variation-settings:"opsz" 144;font-weight:700;margin:0;letter-spacing:-.01em;line-height:1}
 h1 .accent{font-style:italic;color:var(--rust)}
-.kicker{font-size:11.5px;text-transform:uppercase;letter-spacing:.28em;color:var(--rust);margin:0 0 10px;font-weight:700}
+.kicker{display:flex;align-items:center;gap:14px;font-size:11.5px;text-transform:uppercase;letter-spacing:.28em;color:var(--rust);margin:0 0 12px;font-weight:700}
+.kicker::after{content:"";flex:0 0 120px;border-top:2px solid var(--rust)}
 .card h2 .no{color:var(--rust);font-family:var(--num);letter-spacing:.08em;margin-right:10px}
 .sub{color:var(--muted);margin:8px 0 0;font-size:14.5px;max-width:780px}
 .sub b{color:var(--ink)}
@@ -36,7 +46,7 @@ h1 .accent{font-style:italic;color:var(--rust)}
 .card{padding:16px 20px 18px 0}
 .card + .card{border-left:1px solid var(--hair);padding-left:20px}
 .card h2{font-size:11.5px;text-transform:uppercase;letter-spacing:.16em;color:var(--ink);margin:0 0 12px;
-  border-bottom:2px solid var(--rule);padding-bottom:6px}
+  border-bottom:1px solid var(--rule);box-shadow:0 3px 0 -1px var(--rule);padding-bottom:8px}
 .lanes{display:flex;height:30px;border:1.5px solid var(--rule);font-size:12.5px;font-weight:700;font-family:var(--num)}
 .lanes div{display:flex;align-items:center;justify-content:center;white-space:nowrap}
 .lane-ranked{background:var(--ink);color:#eef0d8}
@@ -47,7 +57,7 @@ table.tests{width:100%;border-collapse:collapse;font-size:13px}
 table.tests td{padding:4px 0;color:var(--muted);border-bottom:1px dotted var(--hair)}
 table.tests td:last-child{text-align:right;color:var(--ink);font-family:var(--num)}
 table.tests tr.hl td{color:var(--ink)} table.tests tr.hl td:last-child{color:var(--green);font-weight:700}
-.equation{font-family:var(--serif);font-size:19px;line-height:1.45}
+.equation{font-family:var(--serif);font-style:italic;font-size:23px;line-height:1.45}
 .equation b{color:var(--green)}
 .verdicts{display:flex;gap:0;margin-top:14px;border:1.5px solid var(--rule)}
 .verdicts div{flex:1;text-align:center;padding:10px 4px}
@@ -68,14 +78,14 @@ table.tests tr.hl td{color:var(--ink)} table.tests tr.hl td:last-child{color:var
 .count{color:var(--muted);font-size:13px;margin-left:auto;font-family:var(--num)}
 
 /* board: newspaper financial table */
-.boardwrap{border-top:3px solid var(--rule);overflow:auto}
+.boardwrap{border-top:7px solid var(--rule);box-shadow:0 -4px 0 -2px var(--paper),0 -5px 0 -2px var(--rule);overflow:auto}
 table.board{width:100%;border-collapse:collapse;font-size:13px;min-width:1080px}
-table.board th{position:sticky;top:0;background:var(--paper);color:var(--ink);font-size:11px;
+table.board th{font-family:Archivo;font-weight:800;position:sticky;top:0;background:var(--paper);color:var(--ink);font-size:11px;
   text-transform:uppercase;letter-spacing:.12em;text-align:right;padding:10px 12px;
-  border-bottom:1.5px solid var(--rule)}
+  border-bottom:4px double var(--rule)}
 table.board th:first-child,table.board td:first-child{text-align:left}
 table.board th.l,table.board td.l{text-align:left}
-table.board td{padding:7px 12px;text-align:right;border-bottom:1px solid var(--hair);font-family:var(--num)}
+table.board td{padding:8px 12px;text-align:right;border-bottom:1px dotted #8f9270;font-family:var(--num)}
 table.board tbody tr{cursor:pointer}
 table.board tbody tr:hover{background:var(--paper2)}
 .rank{font-family:var(--serif);font-size:17px;font-weight:700;color:var(--ink)}

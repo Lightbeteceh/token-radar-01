@@ -22,3 +22,6 @@
 - Added evidence surface: fitted-vs-actual scatter (128 priced), out-of-fold
   odds calibration by decile, nearest priced comparables + sensitivity per
   detail, farm plans 8 -> 10 steps.
+- Type: embedded subset woff2 (OFL) Fraunces / Archivo / IBM Plex Mono in
+  dashboard/fonts/, copied recursively by main.ts; line system = double
+  rules, dotted leaders, vertical specimen rail. Reference: neuform.ai/community.

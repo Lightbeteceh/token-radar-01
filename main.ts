@@ -63,6 +63,7 @@ function copyFiles(from: string, to: string): string[] {
   for (const name of readdirSync(from)) {
     if (name.startsWith('.')) continue;
     const path = join(from, name);
+    if (statSync(path).isDirectory()) { copied.push(...copyFiles(path, join(to, name)).map((n) => `${name}/${n}`)); continue; }
     if (!statSync(path).isFile()) continue;
     copyFileSync(path, join(to, name));
     copied.push(name);
