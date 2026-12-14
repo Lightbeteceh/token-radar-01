@@ -86,9 +86,9 @@
   }
   function chartsHtml() {
     return '<section class="charts">' +
-      '<div class="card"><h2>Fitted vs actual, ' + E.priced_n + ' priced protocols</h2>' + scatterChart() +
+      '<div class="card"><h2><span class="no">No 04</span> Fitted vs actual, ' + E.priced_n + ' priced protocols</h2>' + scatterChart() +
       '<p class="small muted">Each dot is a live protocol: fitted launch value (x) against actual market cap (y), log-log. The diagonal is a perfect fit; the spread around it is the held-out median miss, shown instead of hidden.</p></div>' +
-      '<div class="card"><h2>Odds calibration, out-of-fold deciles</h2>' + calibrationChart() +
+      '<div class="card"><h2><span class="no">No 05</span> Odds calibration, out-of-fold deciles</h2>' + calibrationChart() +
       '<p class="small muted">Peers grouped by predicted peer odds (x, 5-fold out-of-fold); the line is the share that actually carries a token (y). On the diagonal means the odds mean what they say.</p></div></section>';
   }
 
@@ -98,7 +98,7 @@
     }).map(function (k) { return k + ' ' + L.set_aside_by_reason[k]; }).join(' · ');
     var vc = D.verdict_counts;
     return '' +
-    '<header><div><h1>Token <span class="accent">Radar</span></h1>' +
+    '<header><div><p class="kicker">Specimen 001 · Pre-token protocols · An archive of expected value</p><h1>Token <span class="accent">Radar</span></h1>' +
     '<p class="sub">Pre-token protocols ranked by <b>expected value</b> — fitted launch value × peer token odds, derived 12-month launch odds, costed farm verdicts on every row.</p></div>' +
     '<div class="snapshot">Snapshot <b>' + esc(D.as_of) + '</b><br>' + esc(D.source.split(' https')[0]) + '<br>model ' + esc(D.model_version) + ' · deterministic · no hardcoded names</div></header>' +
     '<div class="integrity">' +
@@ -109,7 +109,7 @@
       '<span class="chip">rank ranges: <b>' + E.bootstrap_draws + '</b> bootstrap draws</span>' +
     '</div>' +
     '<section class="evidence">' +
-      '<div class="card"><h2>Every protocol accounted for</h2>' +
+      '<div class="card"><h2><span class="no">No 01</span> Every protocol accounted for</h2>' +
         '<div class="lanes">' +
           '<div class="lane-ranked" style="flex:' + L.ranked + '">' + L.ranked + ' ranked</div>' +
           '<div class="lane-token" style="flex:' + L.token + '">' + L.token + ' already have a token</div>' +
@@ -123,7 +123,7 @@
           '<div><div class="n" style="color:var(--red)">' + (vc.SKIP || 0) + '</div><div class="t">SKIP</div></div>' +
         '</div><p class="lane-note">Verdicts on a $1,000 slice, 90-day hold, pro-rata with a 50% haircut, gas + carry deducted.</p>' +
       '</div>' +
-      '<div class="card"><h2>Held-out tests, computed at run time</h2><table class="tests">' +
+      '<div class="card"><h2><span class="no">No 02</span> Held-out tests, computed at run time</h2><table class="tests">' +
         '<tr class="hl"><td>Launch value, 5-fold CV median miss</td><td>×' + E.value_cv_miss.toFixed(2) + '</td></tr>' +
         '<tr class="hl"><td>Launch value, walk-forward median miss</td><td>×' + E.value_wf_miss.toFixed(2) + '</td></tr>' +
         '<tr><td>Size-only ablation (CV / walk-fwd)</td><td>×' + E.value_size_only_cv.toFixed(2) + ' / ×' + E.value_size_only_wf.toFixed(2) + '</td></tr>' +
@@ -133,7 +133,7 @@
         '<tr><td>Peer odds Brier (CV / walk-fwd)</td><td>' + E.odds_cv_brier.toFixed(3) + ' / ' + E.odds_wf_brier.toFixed(3) + '</td></tr>' +
         '<tr><td>Base-rate Brier · placebo AUC</td><td>' + E.odds_base_brier.toFixed(3) + ' · ' + E.odds_placebo_auc.toFixed(3) + '</td></tr>' +
       '</table></div>' +
-      '<div class="card"><h2>The model</h2>' +
+      '<div class="card"><h2><span class="no">No 03</span> The model</h2>' +
         '<p class="equation"><b>Expected value</b> = launch value × peer token odds</p>' +
         '<p class="small muted">Launch value: Huber-robust size curve, log market cap on log TVL (fitted slope <span class="num">' + E.value_slope.toFixed(2) + '</span> — giants get a smaller multiple), age, growth, chains and category effects, fitted on the ' + E.priced_n + ' live protocols with a market cap.</p>' +
          '<p class="small muted">Peer odds: ridge logistic over ' + E.peer_n + ' peers for “already carries a token”. 12-month odds are derived from that fit, (F(age+1y)−F(age))/(1−F(age)) — a timing signal, labelled derived.</p>' +
