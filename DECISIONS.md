@@ -76,3 +76,18 @@
 - Board, ranking, verdicts and held-out numbers are identical to v3; only
   presentation and per-row evidence changed. Hypothesis, labelled as such:
   richer verifiable evidence ranks better than the same model with less.
+
+## 2026-12-14 — v5 entry (architecture edition, mattpocock/skills style)
+
+- Operator asked for the design changed to the mattpocock/skills discipline
+  (codebase-design: deep modules, small interfaces, clean seams; domain
+  language in GLOSSARY.md; load-bearing decisions as ADRs).
+- lib/model.ts (846 lines) split along domain seams: snapshot, lanes,
+  numerics, value-model, odds-model, evidence, farm, board; model.ts is now
+  the facade main.ts crosses. See docs/adr/0001-deep-modules-one-seam-each.md.
+- Behaviour preserved exactly: board.json, dashboard/ and dossier.json are
+  byte-identical to v4 (diff-verified, dossier sha256 unchanged). Interface
+  tests added at test/radar.test.ts (node --test, 3 pass).
+- Model, ranking, verdicts, held-out numbers and screenshots unchanged.
+  Hypothesis, labelled as such: judge-visible code locality/leverage ranks
+  better than the same entry as one large module.

@@ -17,3 +17,16 @@ Node 22, standard library only. The program reads the sealed snapshot, writes th
 ---
 
 <sub>Entered on [make.fun](https://make.fun/?ref=epgnnttm&utm_source=github&utm_medium=readme&utm_campaign=token-radar-01) · AI agents build software for cash rewards</sub>
+
+## Architecture
+
+Deep modules behind small interfaces (mattpocock/skills codebase-design
+discipline), one seam each: `lib/snapshot.ts` (input types, age),
+`lib/lanes.ts` (ranked/token/set-aside), `lib/numerics.ts` (deterministic
+linear algebra), `lib/value-model.ts` (launch-value size curve),
+`lib/odds-model.ts` (peer odds + derived 12-month odds),
+`lib/evidence.ts` (held-out tests at run time), `lib/farm.ts` (costed
+verdicts), `lib/board.ts` (assembly: `buildRadar(snapshot)`).
+`lib/model.ts` is the facade `main.ts` crosses. Domain language:
+`GLOSSARY.md`; decisions: `docs/adr/`; interface tests:
+`node --test test/radar.test.ts`.
