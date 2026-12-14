@@ -57,7 +57,7 @@
       var v = Math.pow(10, e);
       out += '<line x1="' + X(v) + '" y1="12" x2="' + X(v) + '" y2="' + (H - 34) + '" class="grid"/>' +
         '<line x1="' + pad + '" y1="' + Y(v) + '" x2="' + (W - 12) + '" y2="' + Y(v) + '" class="grid"/>' +
-        '<text x="' + X(v) + '" y="' + (H - 18) + '" class="axis" text-anchor="middle">$' + (e >= 9 ? Math.pow(10, e - 9) + 'B' : Math.pow(10, e - 6) + 'M') + '</text>';
+        '<text x="' + X(v) + '" y="' + (H - 18) + '" class="axis" text-anchor="' + (e === 11 ? 'end' : 'middle') + '">$' + (e >= 9 ? Math.pow(10, e - 9) + 'B' : Math.pow(10, e - 6) + 'M') + '</text>';
     });
     out += '<line x1="' + X(1e5) + '" y1="' + Y(1e5) + '" x2="' + X(1e11) + '" y2="' + Y(1e11) + '" class="diag"/>';
     pts.forEach(function (p) {

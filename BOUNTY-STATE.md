@@ -9,3 +9,8 @@
 - v2 "radar-3" (built 2026-12-12): lanes 198 ranked + 416 token + 144 set aside = 758; watchlist 40/40. Launch value Huber size curve on 128 priced protocols: held-out median miss ×3.27 (5-fold CV), ×2.89 (walk-forward), starter ×4.91, placebo ×3.95. Peer odds ridge logistic on 442 peers: AUC 0.763 CV / 0.703 walk-forward, Brier 0.195 / 0.217, base-rate Brier 0.247, placebo AUC 0.478. Verdicts: 45 FARM, 65 MARGINAL, 88 SKIP.
 - Status: built and locally validated; NOT submitted. Submission only on the operator's explicit approval after reviewing the final visual, using the account keypair and .makefun/owner.json already in this repo.
 - Quota at last live check (2026-12-12 ~09:00 WIB): 9 of 10 entries left, can_submit true.
+
+## v5 (2026-12-14)
+- Deep-module split (mattpocock codebase-design) + ledger visual redesign.
+- board.json byte-identical to v4; screenshots regenerated; not submitted,
+  awaiting owner visual approval. Deadline 14 Dec 17:00 WIB.

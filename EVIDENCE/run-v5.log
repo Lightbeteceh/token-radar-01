@@ -1,6 +1,3 @@
 token radar: 758 protocols = 198 ranked + 416 token + 144 set aside; watchlist 40/40
 token radar: value held-out median miss x3.27 CV, x2.89 walk-forward (starter x4.91); odds AUC 0.802 CV, 0.716 walk-forward
-token radar: wrote board.json (198 rows), data.js, dashboard/, screenshots/ (3) and dossier.json in /tmp/radar5-a
-token radar: 758 protocols = 198 ranked + 416 token + 144 set aside; watchlist 40/40
-token radar: value held-out median miss x3.27 CV, x2.89 walk-forward (starter x4.91); odds AUC 0.802 CV, 0.716 walk-forward
-token radar: wrote board.json (198 rows), data.js, dashboard/, screenshots/ (3) and dossier.json in /tmp/radar5-b
+token radar: wrote board.json (198 rows), data.js, dashboard/, screenshots/ (3) and dossier.json in /tmp/radar5-out2
