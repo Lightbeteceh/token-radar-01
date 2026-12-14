@@ -10,9 +10,9 @@
    serif display, mono tabular figures. No gradients, no glow, no rounded
    cards: a printed sheet you can audit, not a SaaS dashboard. Type >= 11px. */
 :root{
-  --paper:#eef0d8; --paper2:#e2e5c4; --ink:#2e1230; --muted:#57503e; --faint:#7d7663;
-  --rule:#2e1230; --hair:#b9bc96;
-  --green:#3f6212; --rust:#c2410c; --red:#991b1b; --amber:#92400e;
+  --paper:#f1eff4; --paper2:#e3e0ec; --ink:#2e1230; --muted:#4c4458; --faint:#7a738c;
+  --rule:#2e1230; --hair:#c3bfd2;
+  --green:#166534; --rust:#c2410c; --red:#991b1b; --amber:#92400e;
   --serif:Fraunces,Georgia,serif;
   --font:Archivo,"Helvetica Neue",Arial,sans-serif;
   --num:"Plex Mono",ui-monospace,Menlo,monospace;
@@ -49,7 +49,7 @@ h1 .accent{font-style:italic;color:var(--rust)}
   border-bottom:1px solid var(--rule);box-shadow:0 3px 0 -1px var(--rule);padding-bottom:8px}
 .lanes{display:flex;height:30px;border:1.5px solid var(--rule);font-size:12.5px;font-weight:700;font-family:var(--num)}
 .lanes div{display:flex;align-items:center;justify-content:center;white-space:nowrap}
-.lane-ranked{background:var(--ink);color:#eef0d8}
+.lane-ranked{background:var(--ink);color:#f1eff4}
 .lane-token{background:var(--paper2);color:var(--ink);border-left:1px solid var(--rule)}
 .lane-aside{background:transparent;color:var(--muted);border-left:1px solid var(--rule)}
 .lane-note{font-size:12.5px;color:var(--muted);margin-top:10px}
@@ -74,7 +74,7 @@ table.tests tr.hl td{color:var(--ink)} table.tests tr.hl td:last-child{color:var
 .seg button{background:transparent;color:var(--muted);border:0;border-right:1px solid var(--hair);
   padding:8px 14px;font-size:13px;cursor:pointer;font-family:var(--font)}
 .seg button:last-child{border-right:0}
-.seg button.on{background:var(--ink);color:#eef0d8;font-weight:700}
+.seg button.on{background:var(--ink);color:#f1eff4;font-weight:700}
 .count{color:var(--muted);font-size:13px;margin-left:auto;font-family:var(--num)}
 
 /* board: newspaper financial table */
@@ -85,7 +85,7 @@ table.board th{font-family:Archivo;font-weight:800;position:sticky;top:0;backgro
   border-bottom:4px double var(--rule)}
 table.board th:first-child,table.board td:first-child{text-align:left}
 table.board th.l,table.board td.l{text-align:left}
-table.board td{padding:8px 12px;text-align:right;border-bottom:1px dotted #8f9270;font-family:var(--num)}
+table.board td{padding:8px 12px;text-align:right;border-bottom:1px dotted #a49fc0;font-family:var(--num)}
 table.board tbody tr{cursor:pointer}
 table.board tbody tr:hover{background:var(--paper2)}
 .rank{font-family:var(--serif);font-size:17px;font-weight:700;color:var(--ink)}
